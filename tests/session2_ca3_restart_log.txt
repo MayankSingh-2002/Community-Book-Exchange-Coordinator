@@ -1,0 +1,18 @@
+====================================================
+   COMMUNITY BOOK EXCHANGE COORDINATOR (CA3)
+====================================================
+1. Register new community book
+2. View all books
+3. Search by ID & run audit
+4. Update book status/details
+5. Delete book listing
+6. Sort books by ID
+7. System statistics
+8. Exit
+Enter your choice (1-8): 
+[STATISTICS] Total active community listings : 3
+[MEMORY]     Dynamic registry capacity      : 10 slots
+[BREAKDOWN]  Academic: 2 | Leisure: 0 | Quick-Tag: 1
+[STORAGE]    Persisted in                   : ../data/books_ca3.dat
+Total active listings: 3
+Exiting CA3 application. Memory released safely.

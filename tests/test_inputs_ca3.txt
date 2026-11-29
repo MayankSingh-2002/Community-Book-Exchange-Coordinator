@@ -1,0 +1,84 @@
+2
+7
+1
+1
+105
+Clean Code
+Robert C. Martin
+Amit Verma
+Tech-Shelf-1
+4
+CS401
+2021
+1
+2
+102
+The Alchemist
+Paulo Coelho
+Rahul Sharma
+North-Shelf-A
+4
+Fiction
+General
+1
+3
+103
+Atomic Habits
+Rahul Sharma
+1
+1
+105
+1
+2
+108
+the alchemist
+Paulo Coelho
+RAHUL SHARMA
+North-Shelf-A
+4
+Fiction
+General
+1
+1
+109
+X
+Valid C++ Guide
+Bjarne Stroustrup
+Mayank Singh
+Lab-Shelf-2
+5
+CAP455
+2024
+2
+3
+105
+3
+999
+4
+105
+1
+n
+4
+105
+1
+y
+4
+105
+2
+y
+4
+109
+3
+Main-Gate-Kiosk
+y
+5
+102
+n
+5
+102
+y
+5
+888
+6
+7
+8

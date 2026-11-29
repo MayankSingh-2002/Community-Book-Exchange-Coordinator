@@ -1,0 +1,27 @@
+====================================================
+   COMMUNITY BOOK EXCHANGE COORDINATOR (CA3)
+====================================================
+1. Register new community book
+2. View all books
+3. Search by ID & run audit
+4. Update book status/details
+5. Delete book listing
+6. Sort books by ID
+7. System statistics
+8. Exit
+Enter your choice (1-8): 
+============= COMMUNITY BOOK EXCHANGE LISTINGS =============
+[INFO] No community books registered yet.
+[SUCCESS] Academic / Textbook registered with ID: 105
+[SUCCESS] Leisure / General Reading registered with ID: 102
+[SUCCESS] Quick-tag listing registered with ID: 103
+[REJECTED] Duplicate key: Listing ID 105 already exists!
+[REJECTED] RAHUL SHARMA has already deposited "the alchemist".
+[SUCCESS] Academic / Textbook registered with ID: 109
+[CANCELLED] Update aborted by user.
+[SUCCESS] Listing #105 updated:
+[CANCELLED] Deletion aborted. Record kept.
+[DELETED] Listing #102 permanently removed.
+[NOT FOUND] Listing ID 888 does not exist.
+[SUCCESS] Listings sorted by Listing ID.
+Exiting CA3 application. Memory released safely.
