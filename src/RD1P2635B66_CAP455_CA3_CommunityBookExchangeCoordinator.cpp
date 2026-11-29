@@ -7,7 +7,7 @@ using namespace std;
 
 const char DATA_FILE[] = "../data/books_ca3.dat";
 
-// Helper functions matching CA1/CA2 style
+// Helper functions
 string trim(string s)
 {
     size_t start = s.find_first_not_of(" \t\r\n");
