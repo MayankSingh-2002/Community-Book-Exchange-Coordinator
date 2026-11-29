@@ -1,6 +1,5 @@
 #include <iostream>
 #include <fstream>
-#include <sstream>
 #include <string>
 #include <cstring>
 #include <cstdlib>
@@ -8,7 +7,7 @@ using namespace std;
 
 const char DATA_FILE[] = "../data/books_ca3.dat";
 
-// HELPER FUNCTIONS (Safe Line-Oriented Input & String Utilities)
+// Helper functions matching CA1/CA2 style
 string trim(string s)
 {
     size_t start = s.find_first_not_of(" \t\r\n");
@@ -25,7 +24,7 @@ string toLowerStr(string s)
     for (size_t i = 0; i < s.length(); i++)
     {
         if (s[i] >= 'A' && s[i] <= 'Z')
-            s[i] = static_cast<char>(s[i] + 32);
+            s[i] = s[i] + 32;
     }
     return s;
 }
@@ -62,7 +61,7 @@ string readText(const string &prompt, const string &fieldName, size_t minLen, si
         if (s.empty())
             cout << "[ERROR] " << fieldName << " cannot be empty.\n";
         else if (s.find('|') != string::npos)
-            cout << "[ERROR] " << fieldName << " cannot contain the '|' delimiter.\n";
+            cout << "[ERROR] " << fieldName << " cannot contain '|'.\n";
         else if (s.length() < minLen)
             cout << "[ERROR] " << fieldName << " must be at least " << minLen << " characters.\n";
         else
@@ -89,7 +88,7 @@ int readInt(const string &prompt, int low, int high)
     }
 }
 
-bool readConfirmation(const string &prompt)
+bool confirmAction(const string &prompt)
 {
     while (true)
     {
@@ -98,7 +97,7 @@ bool readConfirmation(const string &prompt)
             return true;
         if (ans == "n" || ans == "no")
             return false;
-        cout << "[ERROR] Please enter Y (yes) or N (no).\n";
+        cout << "[ERROR] Enter Y or N.\n";
     }
 }
 
@@ -109,8 +108,8 @@ void copyToFixedBuffer(char *dest, const string &src, size_t maxSize)
     dest[maxSize - 1] = '\0';
 }
 
-// HELPER VALUE CLASS FOR TYPE CONVERSION (ListingTag -> CommunityListing)
-class ListingTag
+// Small value class for class-to-class type conversion (BookTag -> BookListing)
+class BookTag
 {
 private:
     int id;
@@ -118,7 +117,7 @@ private:
     string donor;
 
 public:
-    ListingTag(int id, const string &title, const string &donor)
+    BookTag(int id, const string &title, const string &donor)
         : id(id), title(title), donor(donor) {}
 
     int getId() const { return id; }
@@ -126,11 +125,13 @@ public:
     string getDonor() const { return donor; }
 };
 
-// BASE CLASS: CommunityListing (Polymorphic Base with Virtual Destructor)
-class CommunityListing
+// ============================================================
+// BASE CLASS: BookListing
+// ============================================================
+class BookListing
 {
 protected:
-    int  listingId;             // Unique Primary Key (1 - 99999)
+    int  listingId;             // primary key (1 - 99999)
     char title[60];
     char author[40];
     char donorResident[40];
@@ -138,12 +139,11 @@ protected:
     int  conditionGrade;        // 1 (Poor) to 5 (Like New)
     bool isAvailable;
 
-    static int totalActiveListings;
+    static int activeListingsCount;
 
 public:
     // 1. Default Constructor
-    CommunityListing()
-        : listingId(0), conditionGrade(3), isAvailable(true)
+    BookListing() : listingId(0), conditionGrade(3), isAvailable(true)
     {
         memset(title, 0, sizeof(title));
         memset(author, 0, sizeof(author));
@@ -152,19 +152,19 @@ public:
     }
 
     // 2. Parameterized Constructor
-    CommunityListing(int id, const string &titleStr, const string &authorStr,
-                     const string &donorStr, const string &locStr,
-                     int grade, bool avail = true)
-        : listingId(id), conditionGrade(grade), isAvailable(avail)
+    BookListing(int listingId, const string &titleStr, const string &authorStr,
+                const string &donorStr, const string &locationStr,
+                int conditionGrade, bool avail = true)
+        : listingId(listingId), conditionGrade(conditionGrade), isAvailable(avail)
     {
         copyToFixedBuffer(this->title, titleStr, sizeof(this->title));
         copyToFixedBuffer(this->author, authorStr, sizeof(this->author));
         copyToFixedBuffer(this->donorResident, donorStr, sizeof(this->donorResident));
-        copyToFixedBuffer(this->dropLocation, locStr, sizeof(this->dropLocation));
+        copyToFixedBuffer(this->dropLocation, locationStr, sizeof(this->dropLocation));
     }
 
-    // 3. Conversion Constructor (Class-to-Class Type Conversion: ListingTag -> CommunityListing)
-    CommunityListing(const ListingTag &tag)
+    // 3. Type Conversion Constructor (BookTag -> BookListing)
+    BookListing(const BookTag &tag)
         : listingId(tag.getId()), conditionGrade(3), isAvailable(true)
     {
         copyToFixedBuffer(this->title, tag.getTitle(), sizeof(this->title));
@@ -174,7 +174,7 @@ public:
     }
 
     // 4. Copy Constructor
-    CommunityListing(const CommunityListing &other)
+    BookListing(const BookListing &other)
         : listingId(other.listingId),
           conditionGrade(other.conditionGrade),
           isAvailable(other.isAvailable)
@@ -185,10 +185,10 @@ public:
         memcpy(this->dropLocation, other.dropLocation, sizeof(this->dropLocation));
     }
 
-    // 5. Virtual Destructor (Mandatory for safe polymorphic delete through Base*)
-    virtual ~CommunityListing() {}
+    // 5. Virtual Destructor (for safe polymorphic delete via BookListing*)
+    virtual ~BookListing() {}
 
-    // Inline const getters
+    // Inline getters
     inline int         getListingId()      const { return listingId; }
     inline const char* getTitle()          const { return title; }
     inline const char* getAuthor()         const { return author; }
@@ -197,7 +197,7 @@ public:
     inline int         getConditionGrade() const { return conditionGrade; }
     inline bool        getAvailability()   const { return isAvailable; }
 
-    // Mutators for Safe Update
+    // Mutators
     void setAvailability(bool status)          { this->isAvailable = status; }
     void setDropLocation(const string &newLoc) { copyToFixedBuffer(this->dropLocation, newLoc, sizeof(this->dropLocation)); }
     void setConditionGrade(int newGrade)
@@ -207,16 +207,16 @@ public:
         this->conditionGrade = newGrade;
     }
 
-    // Polymorphic Virtual Functions
-    virtual string getCategoryType() const
+    // Virtual methods overridden by derived classes
+    virtual string getListingType() const
     {
-        return "General Community Listing";
+        return "General Community Book";
     }
 
-    virtual void displayDetails(ostream &out) const
+    virtual void displayCard(ostream &out) const
     {
         out << "--------------------------------------------------------\n";
-        out << " Category Type   : " << getCategoryType() << "\n";
+        out << " Category        : " << getListingType() << "\n";
         out << " Listing ID      : " << listingId << "\n";
         out << " Title           : " << title << "\n";
         out << " Author          : " << author << "\n";
@@ -227,32 +227,32 @@ public:
             << (isAvailable ? "Available for Pickup" : "Claimed / Picked Up") << "\n";
     }
 
-    virtual void auditQuality() const
+    virtual void inspectQuality() const
     {
-        cout << "\n[POLYMORPHIC AUDIT] Listing #" << listingId
-             << " (" << getCategoryType() << ")\n";
-        cout << " - Title Length : " << strlen(title) << " chars\n";
+        cout << "\n[AUDIT LOG] Quality audit for Listing #" << listingId
+             << " [" << getListingType() << "]\n";
+        cout << " - Title length : " << strlen(title) << " characters\n";
         if (conditionGrade >= 4)
-            cout << " - Rating       : High Condition (Spotlight Eligible)\n";
+            cout << " - Condition    : Premium / Recommended for Community Spotlight\n";
         else if (conditionGrade >= 2)
-            cout << " - Rating       : Standard Condition\n";
+            cout << " - Condition    : Acceptable Standard\n";
         else
-            cout << " - Rating       : Needs Re-binding / Repair\n";
+            cout << " - Condition    : Flagged for Physical Repair / Re-binding\n";
     }
 
-    virtual string serializeRecord() const
+    virtual void writeToFile(ofstream &out) const
     {
-        ostringstream oss;
-        oss << "BASE|" << listingId << "|" << title << "|" << author << "|"
+        out << "BASE|" << listingId << "|" << title << "|" << author << "|"
             << donorResident << "|" << dropLocation << "|"
-            << conditionGrade << "|" << (isAvailable ? 1 : 0);
-        return oss.str();
+            << conditionGrade << "|" << (isAvailable ? 1 : 0) << "\n";
     }
 
-    // OPERATOR OVERLOADING (5 Overloaded Operators + Type Conversion)
+    // ============================================================
+    // OPERATOR OVERLOADING & TYPE CONVERSION
+    // ============================================================
 
-    // 1. Overloaded == (Matches primary key OR duplicate donor+title pair)
-    bool operator==(const CommunityListing &other) const
+    // 1. Overloaded == (matches same Listing ID OR same donor + title)
+    bool operator==(const BookListing &other) const
     {
         if (this->listingId == other.listingId)
             return true;
@@ -260,55 +260,51 @@ public:
                 toLowerStr(this->donorResident) == toLowerStr(other.donorResident));
     }
 
-    // 2. Overloaded < (Orders listings by Listing ID ascending)
-    bool operator<(const CommunityListing &other) const
+    // 2. Overloaded < (compares Listing IDs for ascending sort)
+    bool operator<(const BookListing &other) const
     {
         return this->listingId < other.listingId;
     }
 
-    // 3. Overloaded Unary ! (Toggles availability status: Available <-> Claimed)
-    CommunityListing& operator!()
+    // 3. Overloaded Unary ! (toggles Available <-> Claimed)
+    BookListing& operator!()
     {
         this->isAvailable = !this->isAvailable;
         return *this;
     }
 
-    // 4. Overloaded += (Safely adjusts condition grade by delta within [1, 5])
-    CommunityListing& operator+=(int delta)
+    // 4. Overloaded += (increases condition grade safely up to 5)
+    BookListing& operator+=(int addGrade)
     {
-        setConditionGrade(this->conditionGrade + delta);
+        setConditionGrade(this->conditionGrade + addGrade);
         return *this;
     }
 
-    // 5. Type Conversion Operator (Class-to-Basic: CommunityListing -> int returns listingId)
+    // 5. Type conversion operator (BookListing -> int returns listingId)
     operator int() const
     {
         return this->listingId;
     }
 
-    // Static management
-    static int  getActiveCount()        { return totalActiveListings; }
-    static void setActiveCount(int c)   { totalActiveListings = c; }
-    static void incrementCount()        { totalActiveListings++; }
-    static void decrementCount()        { if (totalActiveListings > 0) totalActiveListings--; }
+    static void syncCount(int total) { activeListingsCount = total; }
+    static int  getCount()           { return activeListingsCount; }
 
-    // Friend stream operators (<< and >>)
-    friend ostream& operator<<(ostream &out, const CommunityListing &book);
-    friend istream& operator>>(istream &in, CommunityListing &book);
+    friend ostream& operator<<(ostream &out, const BookListing &book);
+    friend istream& operator>>(istream &in, BookListing &book);
 };
 
-int CommunityListing::totalActiveListings = 0;
+int BookListing::activeListingsCount = 0;
 
-// 6. Overloaded << (Polymorphic stream insertion)
-ostream& operator<<(ostream &out, const CommunityListing &book)
+// 6. Overloaded << (prints any BookListing or derived object polymorphically)
+ostream& operator<<(ostream &out, const BookListing &book)
 {
-    book.displayDetails(out);
+    book.displayCard(out);
     out << "--------------------------------------------------------\n";
     return out;
 }
 
-// 7. Overloaded >> (Interactive/stream extraction for common base attributes)
-istream& operator>>(istream &in, CommunityListing &book)
+// 7. Overloaded >> (reads common book fields safely)
+istream& operator>>(istream &in, BookListing &book)
 {
     string t = readText("Enter book title (2 - 58 chars): ", "Title", 2, 58);
     string a = readText("Enter author name (1 - 38 chars): ", "Author", 1, 38);
@@ -325,24 +321,25 @@ istream& operator>>(istream &in, CommunityListing &book)
     return in;
 }
 
-// DERIVED CLASS 1: AcademicBookListing (Textbooks & Reference Guides)
-class AcademicBookListing : public CommunityListing
+// ============================================================
+// DERIVED CLASS 1: AcademicBookListing
+// ============================================================
+class AcademicBookListing : public BookListing
 {
 private:
-    char subjectCode[20];       // e.g., CAP455, CS101, MATH202
-    int  editionYear;           // e.g., 2022
+    char subjectCode[20];
+    int  editionYear;
 
 public:
-    AcademicBookListing()
-        : CommunityListing(), editionYear(2020)
+    AcademicBookListing() : BookListing(), editionYear(2020)
     {
         memset(subjectCode, 0, sizeof(subjectCode));
     }
 
-    AcademicBookListing(int id, const string &titleStr, const string &authorStr,
-                        const string &donorStr, const string &locStr,
-                        int grade, const string &subjStr, int year, bool avail = true)
-        : CommunityListing(id, titleStr, authorStr, donorStr, locStr, grade, avail),
+    AcademicBookListing(int listingId, const string &titleStr, const string &authorStr,
+                        const string &donorStr, const string &locationStr,
+                        int conditionGrade, const string &subjStr, int year, bool avail = true)
+        : BookListing(listingId, titleStr, authorStr, donorStr, locationStr, conditionGrade, avail),
           editionYear(year)
     {
         copyToFixedBuffer(this->subjectCode, subjStr, sizeof(this->subjectCode));
@@ -350,164 +347,155 @@ public:
 
     ~AcademicBookListing() override {}
 
-    string getCategoryType() const override
+    string getListingType() const override
     {
-        return "Academic / Textbook Listing";
+        return "Academic / Textbook";
     }
 
-    void displayDetails(ostream &out) const override
+    void displayCard(ostream &out) const override
     {
-        CommunityListing::displayDetails(out);
-        out << " Subject / Course: " << subjectCode << "\n";
+        BookListing::displayCard(out);
+        out << " Subject Code    : " << subjectCode << "\n";
         out << " Edition Year    : " << editionYear << "\n";
     }
 
-    void auditQuality() const override
+    void inspectQuality() const override
     {
-        CommunityListing::auditQuality();
-        cout << " - Subject Code  : " << subjectCode << " (Edition " << editionYear << ")\n";
-        if (editionYear >= 2020)
-            cout << " - Syllabus Fit  : Current Curriculum Edition\n";
-        else
-            cout << " - Syllabus Fit  : Older Reference Edition\n";
+        BookListing::inspectQuality();
+        cout << " - Course Code  : " << subjectCode << " (Edition " << editionYear << ")\n";
     }
 
-    string serializeRecord() const override
+    void writeToFile(ofstream &out) const override
     {
-        ostringstream oss;
-        oss << "ACAD|" << listingId << "|" << title << "|" << author << "|"
+        out << "ACAD|" << listingId << "|" << title << "|" << author << "|"
             << donorResident << "|" << dropLocation << "|"
             << conditionGrade << "|" << (isAvailable ? 1 : 0) << "|"
-            << subjectCode << "|" << editionYear;
-        return oss.str();
+            << subjectCode << "|" << editionYear << "\n";
     }
 };
 
-// DERIVED CLASS 2: LeisureBookListing (Fiction, Biography & General Reading)
-class LeisureBookListing : public CommunityListing
+// ============================================================
+// DERIVED CLASS 2: LeisureBookListing
+// ============================================================
+class LeisureBookListing : public BookListing
 {
 private:
-    char genre[30];             // e.g., Fiction, Biography, Self-Help
-    char readingAudience[20];   // e.g., General, Young-Adult, Kids
+    char genre[30];
+    char targetAudience[20];
 
 public:
-    LeisureBookListing()
-        : CommunityListing()
+    LeisureBookListing() : BookListing()
     {
         memset(genre, 0, sizeof(genre));
-        memset(readingAudience, 0, sizeof(readingAudience));
+        memset(targetAudience, 0, sizeof(targetAudience));
     }
 
-    LeisureBookListing(int id, const string &titleStr, const string &authorStr,
-                       const string &donorStr, const string &locStr,
-                       int grade, const string &genreStr, const string &audienceStr,
+    LeisureBookListing(int listingId, const string &titleStr, const string &authorStr,
+                       const string &donorStr, const string &locationStr,
+                       int conditionGrade, const string &genreStr, const string &audienceStr,
                        bool avail = true)
-        : CommunityListing(id, titleStr, authorStr, donorStr, locStr, grade, avail)
+        : BookListing(listingId, titleStr, authorStr, donorStr, locationStr, conditionGrade, avail)
     {
         copyToFixedBuffer(this->genre, genreStr, sizeof(this->genre));
-        copyToFixedBuffer(this->readingAudience, audienceStr, sizeof(this->readingAudience));
+        copyToFixedBuffer(this->targetAudience, audienceStr, sizeof(this->targetAudience));
     }
 
     ~LeisureBookListing() override {}
 
-    string getCategoryType() const override
+    string getListingType() const override
     {
-        return "Leisure / General Reading Listing";
+        return "Leisure / General Reading";
     }
 
-    void displayDetails(ostream &out) const override
+    void displayCard(ostream &out) const override
     {
-        CommunityListing::displayDetails(out);
+        BookListing::displayCard(out);
         out << " Genre           : " << genre << "\n";
-        out << " Audience Level  : " << readingAudience << "\n";
+        out << " Target Audience : " << targetAudience << "\n";
     }
 
-    void auditQuality() const override
+    void inspectQuality() const override
     {
-        CommunityListing::auditQuality();
-        cout << " - Genre         : " << genre << " (" << readingAudience << ")\n";
+        BookListing::inspectQuality();
+        cout << " - Genre        : " << genre << " (" << targetAudience << ")\n";
     }
 
-    string serializeRecord() const override
+    void writeToFile(ofstream &out) const override
     {
-        ostringstream oss;
-        oss << "LEIS|" << listingId << "|" << title << "|" << author << "|"
+        out << "LEIS|" << listingId << "|" << title << "|" << author << "|"
             << donorResident << "|" << dropLocation << "|"
             << conditionGrade << "|" << (isAvailable ? 1 : 0) << "|"
-            << genre << "|" << readingAudience;
-        return oss.str();
+            << genre << "|" << targetAudience << "\n";
     }
 };
 
-// MANAGER CLASS: Dynamic Polymorphic Array (new / delete) & Persistence
+// ============================================================
+// MANAGER CLASS: ExchangeCoordinator (Dynamic Memory & CRUD)
+// ============================================================
 class ExchangeCoordinator
 {
 private:
-    CommunityListing **listings;    // Dynamic array of Base* pointers (heap allocated)
+    BookListing **registry;     // dynamic array of base class pointers
     int capacity;
-    int count;
+    int currentCount;
     const char *fileName;
 
-    void resizeCapacity()
+    void growRegistry()
     {
         int newCap = capacity * 2;
-        CommunityListing **newArr = new CommunityListing*[newCap];
-        for (int i = 0; i < count; i++)
-            newArr[i] = listings[i];
-        for (int i = count; i < newCap; i++)
-            newArr[i] = nullptr;
+        BookListing **temp = new BookListing*[newCap];
+        for (int i = 0; i < currentCount; i++)
+            temp[i] = registry[i];
+        for (int i = currentCount; i < newCap; i++)
+            temp[i] = nullptr;
 
-        delete[] listings;
-        listings = newArr;
+        delete[] registry;
+        registry = temp;
         capacity = newCap;
     }
 
-    void appendPointer(CommunityListing *ptr)
+    void addPointer(BookListing *ptr)
     {
-        if (count >= capacity)
-            resizeCapacity();
-        listings[count++] = ptr;
-        CommunityListing::setActiveCount(count);
+        if (currentCount >= capacity)
+            growRegistry();
+        registry[currentCount++] = ptr;
+        BookListing::syncCount(currentCount);
     }
 
     int findIndexById(int id) const
     {
-        for (int i = 0; i < count; i++)
+        for (int i = 0; i < currentCount; i++)
         {
-            // Uses overloaded type conversion operator int()
-            if (static_cast<int>(*listings[i]) == id)
+            if (int(*registry[i]) == id)    // uses operator int()
                 return i;
         }
         return -1;
     }
 
-    bool hasDuplicate(const CommunityListing &candidate) const
+    bool isDuplicate(const BookListing &candidate) const
     {
-        for (int i = 0; i < count; i++)
+        for (int i = 0; i < currentCount; i++)
         {
-            // Uses overloaded operator==
-            if (*listings[i] == candidate)
+            if (*registry[i] == candidate)  // uses operator==
                 return true;
         }
         return false;
     }
 
-    void saveAllToDisk() const
+    void saveAllToFile() const
     {
         ofstream outFile(fileName, ios::out | ios::trunc);
         if (!outFile)
         {
-            cout << "[ERROR] Unable to persist records to " << fileName << ".\n";
+            cout << "[ERROR] Could not open " << fileName << " for saving.\n";
             return;
         }
-        for (int i = 0; i < count; i++)
-        {
-            outFile << listings[i]->serializeRecord() << "\n";
-        }
+        for (int i = 0; i < currentCount; i++)
+            registry[i]->writeToFile(outFile);
         outFile.close();
     }
 
-    void loadFromDisk()
+    void loadFromFile()
     {
         ifstream inFile(fileName, ios::in);
         if (!inFile)
@@ -524,25 +512,25 @@ private:
             if (line.empty())
                 continue;
 
-            string parts[12];
-            int pCount = 0;
-            size_t start = 0;
-            while (pCount < 12)
+            string parts[10];
+            int countParts = 0;
+            size_t pos = 0;
+            while (countParts < 10)
             {
-                size_t pos = line.find('|', start);
-                if (pos == string::npos)
+                size_t next = line.find('|', pos);
+                if (next == string::npos)
                 {
-                    parts[pCount++] = line.substr(start);
+                    parts[countParts++] = line.substr(pos);
                     break;
                 }
-                parts[pCount++] = line.substr(start, pos - start);
-                start = pos + 1;
+                parts[countParts++] = line.substr(pos, next - pos);
+                pos = next + 1;
             }
 
-            if (pCount < 8)
+            if (countParts < 8)
                 continue;
 
-            string tag  = parts[0];
+            string type = parts[0];
             int id      = atoi(parts[1].c_str());
             string tit  = parts[2];
             string auth = parts[3];
@@ -551,57 +539,46 @@ private:
             int grade   = atoi(parts[6].c_str());
             bool avail  = (atoi(parts[7].c_str()) == 1);
 
-            if (tag == "ACAD" && pCount >= 10)
-            {
-                string subj = parts[8];
-                int yr      = atoi(parts[9].c_str());
-                appendPointer(new AcademicBookListing(id, tit, auth, don, loc, grade, subj, yr, avail));
-            }
-            else if (tag == "LEIS" && pCount >= 10)
-            {
-                string gen = parts[8];
-                string aud = parts[9];
-                appendPointer(new LeisureBookListing(id, tit, auth, don, loc, grade, gen, aud, avail));
-            }
+            if (type == "ACAD" && countParts >= 10)
+                addPointer(new AcademicBookListing(id, tit, auth, don, loc, grade, parts[8], atoi(parts[9].c_str()), avail));
+            else if (type == "LEIS" && countParts >= 10)
+                addPointer(new LeisureBookListing(id, tit, auth, don, loc, grade, parts[8], parts[9], avail));
             else
-            {
-                appendPointer(new CommunityListing(id, tit, auth, don, loc, grade, avail));
-            }
+                addPointer(new BookListing(id, tit, auth, don, loc, grade, avail));
         }
         inFile.close();
     }
 
 public:
-    ExchangeCoordinator(const char *fname, int initialCap = 8)
-        : capacity(initialCap), count(0), fileName(fname)
+    ExchangeCoordinator(const char *fname, int initCap = 10)
+        : capacity(initCap), currentCount(0), fileName(fname)
     {
-        listings = new CommunityListing*[capacity];
+        registry = new BookListing*[capacity];
         for (int i = 0; i < capacity; i++)
-            listings[i] = nullptr;
-        loadFromDisk();
+            registry[i] = nullptr;
+        BookListing::syncCount(0);
+        loadFromFile();
     }
 
-    // Destructor releases every heap-allocated derived object via virtual destructor, then pointer array
     ~ExchangeCoordinator()
     {
-        for (int i = 0; i < count; i++)
+        for (int i = 0; i < currentCount; i++)
         {
-            delete listings[i];
-            listings[i] = nullptr;
+            delete registry[i];
+            registry[i] = nullptr;
         }
-        delete[] listings;
-        listings = nullptr;
+        delete[] registry;
+        registry = nullptr;
     }
 
-    // 1. CREATE: Polymorphic instantiation using new
-    void registerNewListing()
+    // CREATE
+    void registerNewBook()
     {
-        cout << "\n--- Register Community Book Listing (Polymorphic) ---\n";
-        cout << "Select Listing Category:\n";
-        cout << "1. Academic / Textbook Listing (Course Code & Edition)\n";
-        cout << "2. Leisure / General Reading Listing (Genre & Audience)\n";
-        cout << "3. Quick Tag Registration (Demonstrates Type Conversion)\n";
-        int catChoice = readInt("Enter category choice (1-3): ", 1, 3);
+        cout << "\n--- Register Book for Community Exchange ---\n";
+        cout << "1. Academic / Textbook\n";
+        cout << "2. Leisure / General Reading\n";
+        cout << "3. Quick Slip Entry (Type Conversion)\n";
+        int typeChoice = readInt("Select book category (1-3): ", 1, 3);
 
         int id = readInt("Enter unique Listing ID (1 - 99999): ", 1, 99999);
         if (findIndexById(id) != -1)
@@ -610,97 +587,91 @@ public:
             return;
         }
 
-        if (catChoice == 3)
+        if (typeChoice == 3)
         {
-            string t = readText("Enter book title (2 - 58 chars): ", "Title", 2, 58);
-            string d = readText("Enter donor / depositor name (1 - 38 chars): ", "Donor name", 1, 38);
-            ListingTag tag(id, t, d);
-            // Implicit/explicit conversion from ListingTag to CommunityListing
-            CommunityListing convertedObj = tag;
-            if (hasDuplicate(convertedObj))
+            string title = readText("Enter book title (2 - 58 chars): ", "Title", 2, 58);
+            string donor = readText("Enter donor / depositor name (1 - 38 chars): ", "Donor name", 1, 38);
+            BookTag tag(id, title, donor);
+            BookListing converted = tag;    // invokes conversion constructor
+            if (isDuplicate(converted))
             {
-                cout << "[REJECTED] Duplicate listing detected via operator==.\n";
+                cout << "[REJECTED] " << donor << " has already deposited \"" << title << "\".\n";
                 return;
             }
-            CommunityListing *ptr = new CommunityListing(convertedObj);
-            appendPointer(ptr);
-            saveAllToDisk();
-            cout << "\n[SUCCESS] Quick-tag listing converted and saved with ID: " << id << "\n";
+            addPointer(new BookListing(converted));
+            saveAllToFile();
+            cout << "\n[SUCCESS] Quick-tag listing registered with ID: " << id << "\n";
             return;
         }
 
-        // Read base fields via overloaded operator>>
-        CommunityListing tempBase;
-        cin >> tempBase;
+        BookListing baseInput;
+        cin >> baseInput;   // invokes overloaded operator>>
 
-        CommunityListing *newPtr = nullptr;
-
-        if (catChoice == 1)
+        BookListing *newBook = nullptr;
+        if (typeChoice == 1)
         {
-            string subj = readText("Enter course / subject code (e.g. CAP455): ", "Subject code", 2, 18);
+            string subj = readText("Enter subject / course code (e.g. CAP455): ", "Subject code", 2, 18);
             int year    = readInt("Enter edition year (1950 - 2026): ", 1950, 2026);
-            newPtr = new AcademicBookListing(
-                id, tempBase.getTitle(), tempBase.getAuthor(),
-                tempBase.getDonor(), tempBase.getDropLocation(),
-                tempBase.getConditionGrade(), subj, year, true);
+            newBook = new AcademicBookListing(
+                id, baseInput.getTitle(), baseInput.getAuthor(),
+                baseInput.getDonor(), baseInput.getDropLocation(),
+                baseInput.getConditionGrade(), subj, year, true);
         }
         else
         {
-            string gen = readText("Enter genre (e.g. Fiction, Biography): ", "Genre", 2, 28);
-            string aud = readText("Enter target audience (e.g. General, Young-Adult): ", "Audience", 2, 18);
-            newPtr = new LeisureBookListing(
-                id, tempBase.getTitle(), tempBase.getAuthor(),
-                tempBase.getDonor(), tempBase.getDropLocation(),
-                tempBase.getConditionGrade(), gen, aud, true);
+            string genre = readText("Enter genre / category (e.g. Fiction): ", "Genre", 2, 28);
+            string aud   = readText("Enter target audience (e.g. General, Young-Adult): ", "Audience", 2, 18);
+            newBook = new LeisureBookListing(
+                id, baseInput.getTitle(), baseInput.getAuthor(),
+                baseInput.getDonor(), baseInput.getDropLocation(),
+                baseInput.getConditionGrade(), genre, aud, true);
         }
 
-        if (hasDuplicate(*newPtr))
+        if (isDuplicate(*newBook))
         {
-            cout << "[REJECTED] " << newPtr->getDonor() << " has already deposited \""
-                 << newPtr->getTitle() << "\" (detected via operator==).\n";
-            delete newPtr;
+            cout << "[REJECTED] " << newBook->getDonor() << " has already deposited \""
+                 << newBook->getTitle() << "\".\n";
+            delete newBook;
             return;
         }
 
-        appendPointer(newPtr);
-        saveAllToDisk();
-        cout << "\n[SUCCESS] " << newPtr->getCategoryType()
-             << " allocated on heap and persisted with ID: " << id << "\n";
+        addPointer(newBook);
+        saveAllToFile();
+        cout << "\n[SUCCESS] " << newBook->getListingType() << " registered with ID: " << id << "\n";
     }
 
-    // 2. READ ALL: Polymorphic display via overloaded operator<<
+    // READ ALL
     void viewAllListings() const
     {
-        cout << "\n============= ALL COMMUNITY BOOK LISTINGS (CA3) =============\n";
-        if (count == 0)
+        cout << "\n============= COMMUNITY BOOK EXCHANGE LISTINGS =============\n";
+        if (currentCount == 0)
         {
-            cout << "[INFO] No community books stored yet.\n";
+            cout << "[INFO] No community books registered yet.\n";
             return;
         }
-        for (int i = 0; i < count; i++)
-        {
-            cout << *listings[i];
-        }
-        cout << "Total active polymorphic listings: " << count << "\n";
+        for (int i = 0; i < currentCount; i++)
+            cout << *registry[i];       // invokes overloaded operator<<
+
+        cout << "Total active listings: " << currentCount << "\n";
     }
 
-    // 3. SEARCH & POLYMORPHIC AUDIT
+    // SEARCH & AUDIT
     void searchAndAudit() const
     {
         int id = readInt("\nEnter Listing ID to search: ", 1, 99999);
         int idx = findIndexById(id);
         if (idx == -1)
         {
-            cout << "\n[NOT FOUND] No record with Listing ID " << id << ".\n";
+            cout << "\n[NOT FOUND] No listing with ID " << id << ".\n";
             return;
         }
         cout << "\n[MATCH FOUND]\n";
-        cout << *listings[idx];
-        listings[idx]->auditQuality();
+        cout << *registry[idx];
+        registry[idx]->inspectQuality();
     }
 
-    // 4. SAFE UPDATE WITH CONFIRMATION (Demonstrates operator! and operator+=)
-    void safeUpdateListing()
+    // SAFE UPDATE WITH CONFIRMATION
+    void updateBookListing()
     {
         int id = readInt("\nEnter Listing ID to update: ", 1, 99999);
         int idx = findIndexById(id);
@@ -710,10 +681,10 @@ public:
             return;
         }
 
-        cout << "\n[CURRENT LISTING]\n" << *listings[idx];
-        cout << "Select update action:\n";
-        cout << "1. Toggle Availability Status (uses unary operator!)\n";
-        cout << "2. Improve Condition Grade by +1 (uses operator+=)\n";
+        cout << "\n[CURRENT RECORD]\n" << *registry[idx];
+        cout << "Select field to update:\n";
+        cout << "1. Toggle Availability Status (Available <-> Claimed)\n";
+        cout << "2. Increase Condition Grade by +1\n";
         cout << "3. Update Kiosk / Shelf Location\n";
         cout << "4. Cancel Update\n";
 
@@ -724,112 +695,99 @@ public:
             return;
         }
 
-        if (!readConfirmation("Confirm applying this update to Listing #" + to_string(id) + "? (Y/N): "))
+        if (!confirmAction("Apply this update to Listing #" + to_string(id) + "? (Y/N): "))
         {
-            cout << "[ABORTED] Update discarded by user confirmation.\n";
+            cout << "[CANCELLED] Update aborted by user.\n";
             return;
         }
 
         if (choice == 1)
-        {
-            !(*listings[idx]);  // overloaded unary operator!
-        }
+            !(*registry[idx]);          // uses overloaded unary operator!
         else if (choice == 2)
-        {
-            (*listings[idx]) += 1;  // overloaded compound assignment operator+=
-        }
+            (*registry[idx]) += 1;      // uses overloaded operator+=
         else if (choice == 3)
         {
             string newLoc = readText("Enter new kiosk / shelf location (1 - 38 chars): ", "Location", 1, 38);
-            listings[idx]->setDropLocation(newLoc);
+            registry[idx]->setDropLocation(newLoc);
         }
 
-        saveAllToDisk();
-        cout << "\n[SUCCESS] Listing #" << id << " updated and persisted:\n";
-        cout << *listings[idx];
+        saveAllToFile();
+        cout << "\n[SUCCESS] Listing #" << id << " updated:\n" << *registry[idx];
     }
 
-    // 5. SAFE DELETE WITH CONFIRMATION (Releases heap memory via virtual destructor)
-    void safeDeleteListing()
+    // SAFE DELETE WITH CONFIRMATION
+    void deleteBookListing()
     {
         int id = readInt("\nEnter Listing ID to delete: ", 1, 99999);
         int idx = findIndexById(id);
         if (idx == -1)
         {
-            cout << "\n[NOT FOUND] Cannot delete: Listing ID " << id << " does not exist.\n";
+            cout << "\n[NOT FOUND] Listing ID " << id << " does not exist.\n";
             return;
         }
 
-        cout << "\n[RECORD SELECTED FOR DELETION]\n" << *listings[idx];
-        if (!readConfirmation("WARNING: Permanently delete Listing #" + to_string(id) + "? (Y/N): "))
+        cout << "\n[RECORD TO DELETE]\n" << *registry[idx];
+        if (!confirmAction("Are you sure you want to delete Listing #" + to_string(id) + "? (Y/N): "))
         {
-            cout << "[ABORTED] Deletion cancelled. Record preserved.\n";
+            cout << "[CANCELLED] Deletion aborted. Record kept.\n";
             return;
         }
 
-        // Polymorphic delete invokes derived destructor followed by base virtual destructor
-        delete listings[idx];
+        delete registry[idx];           // calls derived destructor + virtual base destructor
+        for (int i = idx; i < currentCount - 1; i++)
+            registry[i] = registry[i + 1];
 
-        // Shift remaining pointers left
-        for (int i = idx; i < count - 1; i++)
-            listings[i] = listings[i + 1];
+        registry[currentCount - 1] = nullptr;
+        currentCount--;
+        BookListing::syncCount(currentCount);
+        saveAllToFile();
 
-        listings[count - 1] = nullptr;
-        count--;
-        CommunityListing::setActiveCount(count);
-        saveAllToDisk();
-
-        cout << "\n[DELETED] Listing #" << id << " removed from memory and disk.\n";
+        cout << "\n[DELETED] Listing #" << id << " permanently removed.\n";
     }
 
-    // 6. SORT & COMPARE LISTINGS BY ID (Demonstrates overloaded operator<)
+    // SORT BY ID
     void sortListingsById()
     {
-        if (count < 2)
+        if (currentCount < 2)
         {
             cout << "\n[INFO] Need at least 2 listings to sort.\n";
             return;
         }
-        for (int i = 0; i < count - 1; i++)
+        for (int i = 0; i < currentCount - 1; i++)
         {
-            for (int j = 0; j < count - i - 1; j++)
+            for (int j = 0; j < currentCount - i - 1; j++)
             {
-                // Uses overloaded operator< on dereferenced polymorphic pointers
-                if (*listings[j + 1] < *listings[j])
+                if (*registry[j + 1] < *registry[j])    // uses overloaded operator<
                 {
-                    CommunityListing *tmp = listings[j];
-                    listings[j] = listings[j + 1];
-                    listings[j + 1] = tmp;
+                    BookListing *temp = registry[j];
+                    registry[j] = registry[j + 1];
+                    registry[j + 1] = temp;
                 }
             }
         }
-        saveAllToDisk();
-        cout << "\n[SUCCESS] Listings sorted in ascending order of Listing ID using operator<.\n";
+        saveAllToFile();
+        cout << "\n[SUCCESS] Listings sorted by Listing ID.\n";
         viewAllListings();
     }
 
-    // 7. SYSTEM & POLYMORPHIC STATISTICS
-    void displayStatistics() const
+    // STATISTICS
+    void displaySystemSummary() const
     {
-        int acadCount = 0, leisCount = 0, genCount = 0;
-        for (int i = 0; i < count; i++)
+        int acad = 0, leis = 0, gen = 0;
+        for (int i = 0; i < currentCount; i++)
         {
-            string cat = listings[i]->getCategoryType();
-            if (cat.find("Academic") != string::npos)
-                acadCount++;
-            else if (cat.find("Leisure") != string::npos)
-                leisCount++;
+            string type = registry[i]->getListingType();
+            if (type.find("Academic") != string::npos)
+                acad++;
+            else if (type.find("Leisure") != string::npos)
+                leis++;
             else
-                genCount++;
+                gen++;
         }
-        cout << "\n============= SYSTEM & POLYMORPHISM STATISTICS =============\n";
-        cout << " Total Dynamic Listings  : " << CommunityListing::getActiveCount() << "\n";
-        cout << " Heap Array Capacity     : " << capacity << " pointer slots\n";
-        cout << " Academic Book Listings  : " << acadCount << "\n";
-        cout << " Leisure Book Listings   : " << leisCount << "\n";
-        cout << " Quick-Tag Base Listings : " << genCount << "\n";
-        cout << " Persistent Storage File : " << fileName << "\n";
-        cout << "============================================================\n";
+        cout << "\n[STATISTICS] Total active community listings : " << BookListing::getCount() << "\n";
+        cout << "[MEMORY]     Dynamic registry capacity      : " << capacity << " slots\n";
+        cout << "[BREAKDOWN]  Academic: " << acad << " | Leisure: " << leis << " | Quick-Tag: " << gen << "\n";
+        cout << "[STORAGE]    Persisted in                   : " << fileName << "\n";
     }
 };
 
@@ -843,27 +801,27 @@ int main()
         cout << "\n====================================================\n";
         cout << "   COMMUNITY BOOK EXCHANGE COORDINATOR (CA3)\n";
         cout << "====================================================\n";
-        cout << "1. Register new listing (Academic / Leisure / Tag)\n";
-        cout << "2. View all listings (Polymorphic <<)\n";
-        cout << "3. Search by ID & run polymorphic audit\n";
-        cout << "4. Safe update listing (with Y/N confirmation)\n";
-        cout << "5. Safe delete listing (with Y/N confirmation)\n";
-        cout << "6. Sort listings by ID (uses operator<)\n";
-        cout << "7. System & polymorphism statistics\n";
+        cout << "1. Register new community book\n";
+        cout << "2. View all books\n";
+        cout << "3. Search by ID & run audit\n";
+        cout << "4. Update book status/details\n";
+        cout << "5. Delete book listing\n";
+        cout << "6. Sort books by ID\n";
+        cout << "7. System statistics\n";
         cout << "8. Exit\n";
 
         choice = readInt("Enter your choice (1-8): ", 1, 8);
 
         switch (choice)
         {
-            case 1: coordinator.registerNewListing(); break;
-            case 2: coordinator.viewAllListings();    break;
-            case 3: coordinator.searchAndAudit();     break;
-            case 4: coordinator.safeUpdateListing();  break;
-            case 5: coordinator.safeDeleteListing();  break;
-            case 6: coordinator.sortListingsById();   break;
-            case 7: coordinator.displayStatistics();  break;
-            case 8: cout << "\nExiting CA3 application. Releasing heap memory safely.\n"; break;
+            case 1: coordinator.registerNewBook();      break;
+            case 2: coordinator.viewAllListings();      break;
+            case 3: coordinator.searchAndAudit();       break;
+            case 4: coordinator.updateBookListing();    break;
+            case 5: coordinator.deleteBookListing();    break;
+            case 6: coordinator.sortListingsById();     break;
+            case 7: coordinator.displaySystemSummary(); break;
+            case 8: cout << "\nExiting CA3 application. Memory released safely.\n"; break;
         }
     } while (choice != 8);
 
